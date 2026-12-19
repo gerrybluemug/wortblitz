@@ -1,0 +1,49 @@
+@font-face { font-family: "Andika"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/andika-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Andika"; font-style: normal; font-weight: 700; font-display: swap; src: url("fonts/andika-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+  color-scheme: light;
+  --ground: #eef3f1;
+  --board: #ffffff;
+  --ink: #1d2b27;
+  --muted: #5d6f69;
+  --line: #d3ddd9;
+  --accent: #1f7a5c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ground: #121a18;
+    --board: #1b2522;
+    --ink: #eef4f1;
+    --muted: #9fb3ac;
+    --line: #2f3d39;
+    --accent: #4fbf96;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 16px/1.6 "Andika", "Segoe UI", system-ui, sans-serif;
+  padding: 24px 16px 48px;
+}
+main {
+  max-width: 720px;
+  margin: 0 auto;
+  background: var(--board);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 24px clamp(16px, 4vw, 40px) 32px;
+}
+.zurueck { display: inline-block; margin-bottom: 8px; color: var(--accent); font-weight: 700; text-decoration: none; }
+.zurueck:hover { text-decoration: underline; }
+h1 { font-size: 1.7rem; margin: 0.2em 0 0.6em; text-wrap: balance; }
+h2 { font-size: 1.1rem; margin: 1.6em 0 0.3em; }
+p, ul, address { margin: 0 0 0.8em; max-width: 65ch; }
+address { font-style: normal; }
+a { color: var(--accent); }
+.klein { color: var(--muted); font-size: 0.9rem; }
+.platzhalter { background: #fff3b0; color: #5a4a00; padding: 0 4px; border-radius: 4px; }

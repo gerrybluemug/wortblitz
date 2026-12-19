@@ -1,0 +1,1413 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<title>Wortblitz – Grundwortschatz üben</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  @font-face { font-family: "Andika"; font-style: normal; font-weight: 400; font-display: swap; src: url("fonts/andika-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Andika"; font-style: normal; font-weight: 700; font-display: swap; src: url("fonts/andika-latin-700-normal.woff2") format("woff2"); }
+</style>
+<meta name="description" content="Wortblitz – Zufallsgenerator für den Grundwortschatz mit Silbenbögen und Präsentationsmodus">
+</head><body>
+<style>
+  :root {
+    --ground: #eef3f1;
+    --board: #ffffff;
+    --ink: #1d2b27;
+    --muted: #5d6f69;
+    --line: #d3ddd9;
+    --accent: #1f7a5c;
+    --accent-ink: #ffffff;
+    --accent-soft: #dcefe7;
+    --guide: #d9544a;
+    --guide-mid: #b9c8c2;
+    --field: #f6f9f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --ground: #121a18;
+      --board: #1b2522;
+      --ink: #eef4f1;
+      --muted: #9fb3ac;
+      --line: #2f3d39;
+      --accent: #4fbf96;
+      --accent-ink: #0d1a15;
+      --accent-soft: #23372f;
+      --guide: #e0685e;
+      --guide-mid: #3e504a;
+      --field: #16201d;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ground: #121a18;
+    --board: #1b2522;
+    --ink: #eef4f1;
+    --muted: #9fb3ac;
+    --line: #2f3d39;
+    --accent: #4fbf96;
+    --accent-ink: #0d1a15;
+    --accent-soft: #23372f;
+    --guide: #e0685e;
+    --guide-mid: #3e504a;
+    --field: #16201d;
+  }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: "Andika", "Segoe UI", system-ui, sans-serif;
+    padding: 24px 16px 40px;
+  }
+  main {
+    max-width: 880px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .titel { display: flex; flex-direction: column; gap: 4px; }
+  h1 { margin: 0; font-size: 1.6rem; text-wrap: balance; }
+  .sub { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+  /* Filter */
+  .filter {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+  }
+  .feld { display: flex; flex-direction: column; gap: 4px; }
+  .feld label {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  select {
+    font: inherit;
+    font-size: 1rem;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 10px;
+    width: 100%;
+  }
+  select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+  .board {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 28px 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+  }
+
+  /* Schreibzeile: Linien werden per Skript an die Schrift angepasst. Rote Linie = Grundlinie. */
+  .zeile {
+    position: relative;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    padding-block: 0.35em 0.85em;
+    font-size: var(--wortgroesse, 5.5rem);
+    overflow: hidden;
+  }
+  .linie {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 1px solid var(--guide-mid);
+    pointer-events: none;
+  }
+  .linie.mitte { border-top-style: dashed; }
+  .boegen {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .boegen path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-linecap: round;
+  }
+  .linie.grund { border-top: 3px solid var(--guide); margin-top: -1px; }
+  .wort {
+    position: relative;
+    line-height: 1.3;
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+  }
+  .wort .artikel { color: var(--muted); }
+  .wort .marke {
+    display: inline-block;
+    width: 0;
+    height: 0;
+    vertical-align: baseline;
+  }
+  .wort.neu { animation: auf 240ms ease-out; }
+  @keyframes auf { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .wort.neu { animation: none; } }
+
+  .merkmale {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    min-height: 1.6rem;
+    margin: -8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .merkmale li {
+    font-size: 0.85rem;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .merkmale[hidden] { display: none; }
+
+  .steuerung {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    align-items: center;
+  }
+  button {
+    font: inherit;
+    cursor: pointer;
+    border-radius: 999px;
+  }
+  #btn-neu {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: none;
+    font-size: 1.35rem;
+    font-weight: 700;
+    padding: 14px 36px;
+  }
+  #btn-neu:hover { filter: brightness(1.08); }
+  #btn-neu:active { transform: translateY(1px); }
+  #btn-neu:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+  .klein {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 8px 16px;
+    font-size: 0.95rem;
+  }
+  .klein:hover { color: var(--ink); border-color: var(--muted); }
+  .klein[aria-pressed="true"] { color: var(--ink); background: var(--accent-soft); border-color: transparent; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  .stand {
+    color: var(--muted);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    margin: 0;
+  }
+  .fortschritt {
+    width: min(320px, 100%);
+    height: 6px;
+    background: var(--accent-soft);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .fortschritt span {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    transition: width 200ms ease-out;
+  }
+
+  /* Präsentation: nur Schreibzeile mit Wort */
+  #btn-praes {
+    background: transparent;
+    color: var(--accent);
+    border: 2px solid var(--accent);
+    font-weight: 700;
+    padding: 7px 18px;
+    font-size: 1rem;
+  }
+  #btn-praes:hover { background: var(--accent-soft); }
+  .nur-praes { display: none; }
+  body.praes { overflow: hidden; }
+  body.praes header,
+  body.praes .filter,
+  body.praes details,
+  body.praes .steuerung,
+  body.praes .fortschritt,
+  body.praes .stand,
+  body.praes .fuss { display: none; }
+  body.praes .board {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    border: 0;
+    border-radius: 0;
+    justify-content: center;
+    padding: calc(24px + env(safe-area-inset-top, 0px)) 24px calc(24px + env(safe-area-inset-bottom, 0px));
+    cursor: pointer;
+  }
+  body.praes .nur-praes { display: block; }
+  #btn-ende {
+    position: fixed;
+    top: calc(14px + env(safe-area-inset-top, 0px));
+    right: 14px;
+    z-index: 11;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    padding: 6px 14px;
+    font-size: 0.9rem;
+    opacity: 0.35;
+    transition: opacity 200ms;
+  }
+  #btn-ende:hover, #btn-ende:focus-visible { opacity: 1; }
+  #praes-hinweis {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    z-index: 11;
+    margin: 0;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.95rem;
+    pointer-events: none;
+    transition: opacity 600ms;
+  }
+  #praes-hinweis.weg { opacity: 0; }
+
+
+  /* Eigene Gruppen */
+  .gruppen {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .gruppen-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+  .gruppen-kopf h2 { margin: 0; font-size: 1.15rem; }
+  .status { color: var(--muted); font-size: 0.85rem; flex: 1 1 auto; }
+  .knopf {
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: none;
+    font-weight: 700;
+    padding: 8px 18px;
+    font-size: 0.95rem;
+  }
+  .knopf:hover { filter: brightness(1.08); }
+  .knopf:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+  .gruppen-liste {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .gruppen-liste li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding-block: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .gruppen-liste li:first-child { border-top: none; padding-top: 0; }
+  .g-name { font-weight: 700; font-size: 1.05rem; }
+  .g-zahl { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; flex: 1 1 auto; }
+  .g-aktionen { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .g-aktionen .frage { color: var(--ink); font-size: 0.9rem; }
+  .klein.gefahr { color: var(--guide); border-color: var(--guide); }
+  .leer { color: var(--muted); margin: 0; font-size: 0.95rem; }
+
+  .editor {
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .editor h3 { margin: 0; font-size: 1.05rem; }
+  .editor input[type="text"], .editor textarea {
+    font: inherit;
+    font-size: 1rem;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 10px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .editor textarea { min-height: 150px; resize: vertical; line-height: 1.5; }
+  .editor input:focus-visible, .editor textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .editor .hilfe { color: var(--muted); font-size: 0.85rem; margin: 0; max-width: 72ch; }
+  .editor-zeile { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .vorschau-kopf { font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .vorschau {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+  .vorschau li {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 1rem;
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+  .vorschau li.eigen { border-style: dashed; border-color: var(--accent); }
+  .editor[hidden], #import-zeile[hidden], .gruppen [hidden] { display: none; }
+  .hilfe-zeile { color: var(--muted); font-size: 0.85rem; margin: -6px 0 0; max-width: 72ch; }
+  .panel {
+    border-top: 1px solid var(--line);
+    padding-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel[hidden] { display: none; }
+  .panel h3 { margin: 0; font-size: 1.05rem; }
+  .panel .hilfe { color: var(--muted); font-size: 0.85rem; margin: 0; max-width: 72ch; }
+  .panel textarea {
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 9px 10px;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 110px;
+    resize: vertical;
+  }
+  .panel textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .fehler.ok { color: var(--accent); }
+  .fehler { color: var(--guide); font-size: 0.9rem; margin: 0; min-height: 1.2em; }
+
+  .fuss {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 16px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding-top: 8px;
+  }
+  .fuss nav { display: flex; gap: 16px; }
+  .fuss a { color: var(--muted); }
+  .fuss a:hover { color: var(--ink); }
+
+  details {
+    background: var(--board);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 12px 16px;
+  }
+  summary { cursor: pointer; font-weight: 700; }
+  .liste {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .liste li {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 1rem;
+    color: var(--muted);
+    border: 1px solid var(--line);
+  }
+  .liste li.gezogen {
+    background: var(--accent-soft);
+    color: var(--ink);
+    border-color: transparent;
+  }
+  .hinweis { color: var(--muted); font-size: 0.85rem; margin: 10px 0 0; max-width: 70ch; }
+</style>
+
+<main>
+  <header>
+    <div class="titel">
+      <h1>Wortblitz Grundwortschatz</h1>
+      <p class="sub">Grundwortschatz NRW · 100 häufigste Wörter</p>
+    </div>
+    <button id="btn-praes" type="button">Präsentation starten</button>
+  </header>
+  <button id="btn-ende" class="nur-praes" type="button">Präsentation beenden</button>
+  <p id="praes-hinweis" class="nur-praes">Klick, Leertaste oder Pfeil nach rechts: neues Wort · Esc: beenden</p>
+
+  <section class="filter" aria-label="Wortauswahl">
+    <div class="feld">
+      <label for="f-wortart">Wortart</label>
+      <select id="f-wortart">
+        <option value="">Alle Wortarten</option>
+        <option value="Nomen">Nomen</option>
+        <option value="Verb">Verben</option>
+        <option value="Adjektiv">Adjektive</option>
+        <option value="andere">Andere Wörter</option>
+      </select>
+    </div>
+    <div class="feld">
+      <label for="f-silben">Silben</label>
+      <select id="f-silben">
+        <option value="">Alle Silbenzahlen</option>
+        <option value="1">Einsilbig</option>
+        <option value="2">Zweisilbig</option>
+        <option value="3">Mehrsilbig (3+)</option>
+      </select>
+    </div>
+    <div class="feld">
+      <label for="f-gruppe">Auswahl</label>
+      <select id="f-gruppe">
+        <option value="">Alle Wörter</option>
+        <option value="h100">Die 100 häufigsten Wörter</option>
+        <option value="funktion">Häufig gebrauchte Wörter (NRW)</option>
+        <option value="Bildwort">Bild-Wort-Schatz</option>
+        <option value="Präteritum unregelmäßig">Unregelmäßige Verben im Präteritum</option>
+        <optgroup label="Meine Wortspeicher" id="og-gruppen" hidden></optgroup>
+      </select>
+    </div>
+    <div class="feld">
+      <label for="f-phaenomen">Rechtschreibung</label>
+      <select id="f-phaenomen">
+        <option value="">Alle Phänomene</option>
+        <optgroup label="Phonematisches Prinzip">
+          <option value="ei">ei</option>
+          <option value="ie">ie</option>
+          <option value="au">au</option>
+          <option value="eu">eu</option>
+          <option value="sch">sch</option>
+          <option value="ch">ch</option>
+          <option value="ng">ng</option>
+          <option value="pf">pf</option>
+          <option value="e">Reduktionssilbe -e</option>
+          <option value="en">Reduktionssilbe -en</option>
+          <option value="er/ern">Reduktionssilbe -er, -ern</option>
+          <option value="el/eln">Reduktionssilbe -el, -eln</option>
+          <option value="vokalisiertes r">vokalisiertes r</option>
+        </optgroup>
+        <optgroup label="Orthografisches und silbisches Prinzip">
+          <option value="sp">sp</option>
+          <option value="st">st</option>
+          <option value="silbentrennendes h">silbentrennendes h</option>
+          <option value="doppel">Doppelkonsonanten (alle)</option>
+          <option value="ck">ck</option>
+          <option value="tz">tz</option>
+          <option value="ss">ss</option>
+          <option value="ll">ll</option>
+          <option value="mm">mm</option>
+          <option value="nn">nn</option>
+          <option value="pp">pp</option>
+          <option value="tt">tt</option>
+          <option value="Dehnungs-h">Dehnungs-h</option>
+          <option value="Doppelvokal">Doppelvokal (aa, ee, oo)</option>
+          <option value="ß">ß</option>
+        </optgroup>
+        <optgroup label="Morphematisches Prinzip">
+          <option value="umlaut">Umlautung (alle)</option>
+          <option value="ä">ä (von a)</option>
+          <option value="äu">äu (von au)</option>
+          <option value="ö">ö (von o)</option>
+          <option value="ü">ü (von u)</option>
+          <option value="auslaut">Auslautverhärtung (alle)</option>
+          <option value="d/t">d/t</option>
+          <option value="g/k">g/k</option>
+          <option value="b/p">b/p</option>
+          <option value="Kompositum">Zusammengesetzte Wörter</option>
+          <option value="ver">Vorsilbe ver-</option>
+          <option value="vor">Vorsilbe vor-</option>
+          <option value="ge">Vorsilbe ge-</option>
+        </optgroup>
+      </select>
+    </div>
+  </section>
+
+  <section class="board" aria-live="polite">
+    <div class="zeile" id="zeile">
+      <div class="linie ober" id="l-ober"></div>
+      <div class="linie mitte" id="l-mitte"></div>
+      <div class="linie grund" id="l-grund"></div>
+      <div class="linie unter" id="l-unter"></div>
+      <svg class="boegen" id="boegen" aria-hidden="true"></svg>
+      <div class="wort" id="wort"><span class="artikel" id="artikel"></span><span id="text">Haus</span><i class="marke" id="marke"></i></div>
+    </div>
+    <ul class="merkmale" id="merkmale" hidden></ul>
+    <div class="steuerung">
+      <button id="btn-neu" type="button">Neues Wort</button>
+      <button id="btn-artikel" class="klein" type="button" aria-pressed="true">Artikel zeigen</button>
+      <button id="btn-boegen" class="klein" type="button" aria-pressed="true">Silbenbögen</button>
+      <button id="btn-merkmale" class="klein" type="button" aria-pressed="false">Merkmale zeigen</button>
+      <button id="btn-reset" class="klein" type="button">Von vorn</button>
+    </div>
+    <div class="fortschritt" aria-hidden="true"><span id="balken"></span></div>
+    <p class="stand" id="stand"></p>
+  </section>
+
+  <section class="gruppen" id="gruppen" aria-labelledby="gruppen-titel">
+    <div class="gruppen-kopf">
+      <h2 id="gruppen-titel">Meine Wortspeicher</h2>
+      <span class="status" id="speicher-status" role="status"></span>
+      <button id="btn-import-oeffnen" class="klein" type="button">Importieren</button>
+      <button id="btn-export-alle" class="klein" type="button">Alle exportieren</button>
+      <button id="btn-gruppe-neu" class="knopf" type="button">Neuer Wortspeicher</button>
+    </div>
+    <p class="hilfe-zeile">Deine Wortspeicher bleiben in diesem Browser auf diesem Gerät. Exportiere sie als Datei, um sie zu sichern, auf ein anderes Gerät mitzunehmen oder an Kolleginnen und Kollegen weiterzugeben.</p>
+    <ul class="gruppen-liste" id="gruppen-liste"></ul>
+    <p class="leer" id="gruppen-leer">Noch keine eigenen Wortspeicher. Lege zum Beispiel einen für deine 1. Klasse oder für das Thema „Herbst“ an.</p>
+
+    <div class="panel" id="import-panel" hidden>
+      <h3>Wortspeicher importieren</h3>
+      <div class="editor-zeile">
+        <button id="btn-datei" class="knopf" type="button">Datei auswählen</button>
+        <span class="hilfe">Wortblitz-Datei (.json) oder Textdatei (.txt) mit einem Wort pro Zeile</span>
+        <input type="file" id="import-datei" accept=".json,.txt,application/json,text/plain" hidden>
+      </div>
+      <div class="feld">
+        <label for="import-text">Oder Inhalt hier einfügen</label>
+        <textarea id="import-text" spellcheck="false" placeholder="Inhalt einer exportierten Datei oder eine Wortliste"></textarea>
+      </div>
+      <div class="editor-zeile">
+        <button id="btn-import-text" class="klein" type="button">Eingefügten Text importieren</button>
+        <button id="btn-import-zu" class="klein" type="button">Schließen</button>
+      </div>
+      <p class="fehler" id="import-meldung" role="status"></p>
+    </div>
+
+    <div class="panel" id="export-panel" hidden>
+      <h3>Export</h3>
+      <p class="hilfe">Speichern als Datei ist in dieser Ansicht nicht möglich. Kopiere den Inhalt und füge ihn in eine Textdatei ein, z.&nbsp;B. <span id="export-name"></span>. Importieren kannst du ihn später über „Importieren“ → „Oder Inhalt hier einfügen“.</p>
+      <textarea id="export-text" readonly></textarea>
+      <div class="editor-zeile">
+        <button id="btn-export-kopieren" class="knopf" type="button">Kopieren</button>
+        <button id="btn-export-zu" class="klein" type="button">Schließen</button>
+        <span class="hilfe" id="export-meldung"></span>
+      </div>
+    </div>
+
+    <form class="editor" id="editor" hidden novalidate>
+      <h3 id="editor-titel">Neuer Wortspeicher</h3>
+      <div class="feld">
+        <label for="e-name">Name des Wortspeichers</label>
+        <input type="text" id="e-name" maxlength="60" placeholder="z. B. Klasse 1 · Herbst" autocomplete="off">
+      </div>
+      <div class="feld">
+        <label for="e-woerter">Wörter</label>
+        <textarea id="e-woerter" spellcheck="false" placeholder="Ein Wort pro Zeile oder mit Komma getrennt, z. B.&#10;Apfel&#10;der Kür-bis&#10;Drachen"></textarea>
+      </div>
+      <p class="hilfe">Wörter aus dem Grundwortschatz werden erkannt und behalten Artikel, Silben und Merkmale. Eigene Wörter sind erlaubt: Schreib den Artikel davor (der Kürbis), damit er angezeigt wird. Die Silben werden automatisch getrennt. Wenn du sie anders trennen willst, setz Bindestriche (Kür-bis).</p>
+      <div class="editor-zeile">
+        <button id="btn-auswahl-rein" class="klein" type="button">Wörter der aktuellen Auswahl einfügen</button>
+        <span class="hilfe" id="auswahl-info"></span>
+      </div>
+      <div class="vorschau-kopf" id="vorschau-kopf"></div>
+      <ul class="vorschau" id="vorschau"></ul>
+      <p class="fehler" id="editor-fehler" role="alert"></p>
+      <div class="editor-zeile">
+        <button id="btn-speichern" class="knopf" type="submit">Wortspeicher speichern</button>
+        <button id="btn-abbrechen" class="klein" type="button">Abbrechen</button>
+      </div>
+    </form>
+  </section>
+
+  <details>
+    <summary id="liste-titel">Wörter in der Auswahl</summary>
+    <ul class="liste" id="liste"></ul>
+    <p class="hinweis">Jedes Wort der Auswahl kommt einmal dran, bevor sich eines wiederholt. Grün markiert: schon gezeigt. Wenn du die Auswahl änderst, beginnt eine neue Runde. Die Leertaste zieht ebenfalls ein neues Wort.</p>
+    <p class="hinweis">Quellen: Wortliste Grundwortschatz NRW (QUA-LiS NRW) mit 533 Wörtern und die Liste der 100 häufigsten Wörter (Häufigkeitsliste der Uni Leipzig). 25 Wörter der 100er-Liste stehen nicht im NRW-Grundwortschatz; sie haben keine Rechtschreibmerkmale und erscheinen deshalb nicht, wenn ein Rechtschreibfilter gewählt ist. Die Merkmale und Wortarten sind so übernommen, wie die Liste sie markiert. Die Silbenzahl ist nicht Teil der Liste; sie ist nach der gesprochenen Silbe gezählt (z.&nbsp;B. bau-en, Fe-ri-en). Die Liste unterscheidet nicht nach Klassenstufen.</p>
+  </details>
+  <footer class="fuss">
+    <span>Wortblitz · ein kostenloses Werkzeug für den Deutschunterricht</span>
+    <nav aria-label="Rechtliches"><a href="impressum.html">Impressum</a> <a href="datenschutz.html">Datenschutz</a></nav>
+  </footer>
+</main>
+
+<script>
+  const DATEN = [["ab",["funktion","b/p"],1,""],["Abend",["der","d/t","Nomen"],2,"A|bend"],["aber",["funktion","er/ern","h100"],2,"a|ber"],["Advent",["der","d/t","Nomen"],2,"Ad|vent"],["Affe",["der","e","Nomen","Bildwort"],2,"Af|fe"],["Afrika",["vokalisiertes r","Nomen"],3,"A|fri|ka"],["alle",["e","ll","h100"],2,"al|le"],["allein",["ei","ll"],2,"al|lein"],["als",["funktion","h100"],1,""],["also",["funktion"],2,"al|so"],["alt",["ä","Adjektiv"],1,""],["am",["funktion","h100"],1,""],["Amerika",["Nomen"],4,"A|me|ri|ka"],["an",["funktion","h100"],1,""],["andere",["e","vokalisiertes r"],3,"an|de|re"],["Angst",["die","ng","ä","Nomen"],1,""],["antworten",["en","Verb"],3,"ant|wor|ten"],["Apfel",["der","pf","el/eln","ä","Nomen","Bildwort"],2,"Ap|fel"],["Arzt",["der","Nomen"],1,""],["Asien",["Nomen"],3,"A|si|en"],["auch",["funktion","ch","au","h100"],1,""],["auf",["funktion","au","h100"],1,""],["aufpassen",["au","en","ss","Verb"],3,"auf|pas|sen"],["aufwachen",["ch","au","en","Verb"],3,"auf|wa|chen"],["Auge",["das","au","e","äu","Nomen","Bildwort"],2,"Au|ge"],["aus",["funktion","au","h100"],1,""],["Australien",["Nomen"],4,"Aus|tra|li|en"],["Auto",["das","au","Nomen","Bildwort"],2,"Au|to"],["außerdem",["au","er/ern","ß"],3,"au|ßer|dem"],["bald",["funktion","d/t"],1,""],["Ball",["der","ll","ä","Nomen","Bildwort"],1,""],["Banane",["die","e","Nomen","Bildwort"],3,"Ba|na|ne"],["bauen",["au","en","äu","Verb"],2,"bau|en"],["Baum",["der","au","äu","Nomen"],1,""],["befehlen",["en","Dehnungs-h","Verb","Präteritum unregelmäßig"],3,"be|feh|len"],["befiehlt",["ie","Dehnungs-h","Verb"],2,"be|fiehlt"],["begegnen",["Verb"],3,"be|geg|nen"],["bei",["funktion","ei","h100"],1,""],["Beispiel",["das","ie","ei","sp","Kompositum","Nomen"],2,"Bei|spiel"],["bekommen",["en","mm","ö","Verb","Präteritum unregelmäßig"],3,"be|kom|men"],["belohnen",["en","Dehnungs-h","Verb"],3,"be|loh|nen"],["Berg",["der","vokalisiertes r","g/k","Nomen"],1,""],["besiegen",["ie","en","Verb"],3,"be|sie|gen"],["besser",["er/ern","ss","Adjektiv"],2,"bes|ser"],["beste",["e","Adjektiv"],2,"bes|te"],["Bett",["das","tt","Nomen","Bildwort"],1,""],["bevor",["vor"],2,"be|vor"],["bin",["funktion","Verb","Präteritum unregelmäßig"],1,""],["Birne",["die","e","vokalisiertes r","Nomen","Bildwort"],2,"Bir|ne"],["bis",["funktion","h100"],1,""],["bisschen",["funktion","ch","ss"],2,"biss|chen"],["bist",["Verb"],1,""],["bitten",["en","tt","Verb","Präteritum unregelmäßig"],2,"bit|ten"],["bleiben",["ei","en","Verb","Präteritum unregelmäßig"],2,"blei|ben"],["Boot",["das","Doppelvokal","Nomen"],1,""],["brauchen",["ch","au","en","äu","Verb"],2,"brau|chen"],["Brief",["der","ie","Nomen"],1,""],["bringen",["ng","en","Verb","Präteritum unregelmäßig"],2,"brin|gen"],["Brot",["das","ö","Nomen","Bildwort"],1,""],["Bruder",["der","er/ern","ü","Nomen"],2,"Bru|der"],["brummen",["en","mm","Verb"],2,"brum|men"],["Buch",["das","ch","ü","Nomen","Bildwort"],1,""],["Burg",["die","vokalisiertes r","g/k","Nomen","Bildwort"],1,""],["Bus",["der","Nomen","Bildwort"],1,""],["böse",["e","Adjektiv"],2,"bö|se"],["Cent",["der","Nomen"],1,""],["Chor",["der","vokalisiertes r","Nomen"],1,""],["Computer",["der","er/ern","Nomen","Bildwort"],3,"Com|pu|ter"],["da",["funktion","h100"],1,""],["danach",["funktion","ch"],2,"da|nach"],["dann",["funktion","nn","h100"],1,""],["darf",["vokalisiertes r","Verb","Präteritum unregelmäßig"],1,""],["das",["funktion","h100"],1,""],["dass",["h100"],1,""],["davor",["vokalisiertes r","vor"],2,"da|vor"],["dein",["funktion","ei"],1,""],["dem",["h100"],1,""],["den",["h100"],1,""],["denken",["en","Verb","Präteritum unregelmäßig"],2,"den|ken"],["denn",["funktion","nn","h100"],1,""],["der",["funktion","vokalisiertes r","h100"],1,""],["des",["h100"],1,""],["Detektiv",["der","Nomen"],3,"De|tek|tiv"],["dich",["funktion","ch"],1,""],["die",["funktion","ie","h100"],1,""],["Dieb",["der","ie","b/p","Nomen"],1,""],["Dienstag",["der","ie","g/k","Kompositum","Nomen"],2,"Diens|tag"],["dies",["funktion","ie"],1,""],["diese",["h100"],2,"die|se"],["dieser",["h100"],2,"die|ser"],["dir",["funktion","vokalisiertes r"],1,""],["doch",["funktion","ch","h100"],1,""],["Donnerstag",["der","er/ern","nn","g/k","Kompositum","Nomen"],3,"Don|ners|tag"],["doof",["Doppelvokal","Adjektiv"],1,""],["doppelt",["el/eln","pp","Adjektiv"],2,"dop|pelt"],["dort",["funktion","vokalisiertes r"],1,""],["Dose",["die","e","Nomen"],2,"Do|se"],["draußen",["au","en","ß"],2,"drau|ßen"],["drei",["ei"],1,""],["du",["h100"],1,""],["dumm",["mm","Adjektiv"],1,""],["durch",["funktion","ch","vokalisiertes r","h100"],1,""],["Durst",["der","vokalisiertes r","Nomen"],1,""],["dürfen",["en","vokalisiertes r","Verb","Präteritum unregelmäßig"],2,"dür|fen"],["Ei",["das","ei","Nomen","Bildwort"],1,""],["eigentlich",["funktion","ch","ei"],3,"ei|gent|lich"],["Eimer",["der","ei","er/ern","Nomen"],2,"Ei|mer"],["ein",["funktion","ei","h100"],1,""],["eine",["h100"],2,"ei|ne"],["einem",["h100"],2,"ei|nem"],["einen",["h100"],2,"ei|nen"],["einer",["h100"],2,"ei|ner"],["eines",["h100"],2,"ei|nes"],["einmal",["funktion","ei"],2,"ein|mal"],["eins",["funktion","ei"],1,""],["einzelnen",["h100"],3,"ein|zel|nen"],["Eis",["das","ei","Nomen","Bildwort"],1,""],["Elefant",["der","Nomen","Bildwort"],3,"E|le|fant"],["Eltern",["die","er/ern","Nomen"],2,"El|tern"],["endlich",["ch","d/t"],2,"end|lich"],["er",["funktion","vokalisiertes r","h100"],1,""],["Erdbeere",["die","e","vokalisiertes r","Doppelvokal","Kompositum","Nomen"],3,"Erd|bee|re"],["Ergebnis",["das","vokalisiertes r","ss","b/p","Nomen"],3,"Er|geb|nis"],["erklären",["en","vokalisiertes r","ä","Verb"],3,"er|klä|ren"],["erschrecken",["sch","en","vokalisiertes r","ck","Verb"],3,"er|schre|cken"],["erschrickt",["vokalisiertes r","ck","Verb"],2,"er|schrickt"],["erstens",["vokalisiertes r"],2,"ers|tens"],["erzählen",["en","vokalisiertes r","Dehnungs-h","Verb"],3,"er|zäh|len"],["es",["funktion","h100"],1,""],["essen",["en","ss","Verb","Präteritum unregelmäßig"],2,"es|sen"],["euch",["funktion","ch","eu"],1,""],["Eule",["die","eu","Nomen","Bildwort"],2,"Eu|le"],["Europa",["vokalisiertes r","Nomen"],3,"Eu|ro|pa"],["fahren",["en","Dehnungs-h","ä","Verb"],2,"fah|ren"],["Fahrrad",["das","Dehnungs-h","ä","d/t","Kompositum","Nomen"],2,"Fahr|rad"],["fallen",["en","ll","ä","Verb","Präteritum unregelmäßig"],2,"fal|len"],["fangen",["ng","en","ä","Verb","Präteritum unregelmäßig"],2,"fan|gen"],["fast",["funktion"],1,""],["fehlen",["en","Dehnungs-h","Verb"],2,"feh|len"],["Ferien",["die","Nomen"],3,"Fe|ri|en"],["Fernseher",["der","er/ern","vokalisiertes r","silbentrennendes h","Kompositum","Nomen"],3,"Fern|se|her"],["fertig",["vokalisiertes r","g/k","Adjektiv"],2,"fer|tig"],["Feuerwehr",["die","eu","er/ern","vokalisiertes r","Dehnungs-h","Kompositum","Nomen"],3,"Feu|er|wehr"],["finden",["en","d/t","Verb","Präteritum unregelmäßig"],2,"fin|den"],["Fisch",["der","sch","Nomen","Bildwort"],1,""],["Flasche",["die","sch","e","Nomen","Bildwort"],2,"Fla|sche"],["fliegen",["ie","en","Verb","Präteritum unregelmäßig"],2,"flie|gen"],["Flugzeug",["das","eu","g/k","Kompositum","Nomen","Bildwort"],2,"Flug|zeug"],["fragen",["en","Verb"],2,"fra|gen"],["Frau",["die","au","Nomen"],1,""],["Freitag",["der","g/k","Kompositum","Nomen"],2,"Frei|tag"],["fressen",["en","ss","Verb","Präteritum unregelmäßig"],2,"fres|sen"],["freuen",["eu","en","Verb"],2,"freu|en"],["Freund",["der","eu","d/t","Nomen"],1,""],["frisst",["ss","Verb"],1,""],["Frühstück",["das","silbentrennendes h","st","ck","Kompositum","Nomen"],2,"Früh|stück"],["Fuchs",["der","Nomen"],1,""],["Fuß",["der","ß","ü","Nomen","Bildwort"],1,""],["fährt",["Dehnungs-h","ä","Verb","Präteritum unregelmäßig"],1,""],["fällt",["ll","ä","Verb"],1,""],["fängt",["ng","ä","Verb"],1,""],["für",["funktion","vokalisiertes r","h100"],1,""],["füttern",["er/ern","tt","Verb"],2,"füt|tern"],["Gabel",["die","el/eln","Nomen","Bildwort"],2,"Ga|bel"],["ganz",["funktion","ä","Adjektiv","h100"],1,""],["geben",["en","Verb","Präteritum unregelmäßig"],2,"ge|ben"],["Geburt",["die","vokalisiertes r","ü","ge","Nomen"],2,"Ge|burt"],["gefallen",["en","ll","ä","ge","Verb","Präteritum unregelmäßig"],3,"ge|fal|len"],["gefährlich",["vokalisiertes r","Dehnungs-h","ä","ge","Adjektiv"],3,"ge|fähr|lich"],["gegen",["h100"],2,"ge|gen"],["gehen",["en","silbentrennendes h","Verb","Präteritum unregelmäßig"],2,"ge|hen"],["gelb",["b/p","Adjektiv"],1,""],["genug",["g/k","ge"],2,"ge|nug"],["gerade",["Adjektiv"],3,"ge|ra|de"],["gern",["vokalisiertes r"],1,""],["geschehen",["sch","en","silbentrennendes h","ge","Verb","Präteritum unregelmäßig"],3,"ge|sche|hen"],["Geschichte",["die","e","ge","Nomen"],3,"Ge|schich|te"],["gestern",["er/ern"],2,"ges|tern"],["gesund",["d/t","ge","Adjektiv"],2,"ge|sund"],["gewinnen",["en","nn","ge","Verb","Präteritum unregelmäßig"],3,"ge|win|nen"],["Gewitter",["das","er/ern","tt","ge","Nomen"],3,"Ge|wit|ter"],["gibt",["b/p","Verb"],1,""],["gießen",["ie","en","ß","Verb","Präteritum unregelmäßig"],2,"gie|ßen"],["Giraffe",["die","Nomen","Bildwort"],3,"Gi|raf|fe"],["Glück",["das","ck","Nomen"],1,""],["groß",["ß","ö","Adjektiv"],1,""],["Gruppe",["die","e","pp","Nomen"],2,"Grup|pe"],["grüßen",["en","ß","ü","Verb"],2,"grü|ßen"],["gucken",["en","ck","Verb"],2,"gu|cken"],["Haar",["das","vokalisiertes r","Doppelvokal","Nomen"],1,""],["habe",["h100","Verb"],2,"ha|be"],["haben",["en","ä","Verb","Präteritum unregelmäßig","h100"],2,"ha|ben"],["halb",["b/p","Adjektiv"],1,""],["hallo",["ll"],2,"hal|lo"],["halten",["en","ä","Verb","Präteritum unregelmäßig"],2,"hal|ten"],["Hand",["die","ä","d/t","Nomen","Bildwort"],1,""],["Handy",["das","Nomen"],2,"Han|dy"],["Hase",["der","e","Nomen","Bildwort"],2,"Ha|se"],["hat",["funktion","ä","Verb","h100"],1,""],["hatte",["e","tt","Verb","h100"],2,"hat|te"],["Haus",["das","au","äu","Nomen","Bildwort"],1,""],["Heft",["das","Nomen","Bildwort"],1,""],["heißen",["ei","en","ß","Verb","Präteritum unregelmäßig"],2,"hei|ßen"],["helfen",["en","Verb","Präteritum unregelmäßig"],2,"hel|fen"],["heraus",["funktion","au"],2,"he|raus"],["herein",["funktion","ei"],2,"he|rein"],["heute",["eu","e"],2,"heu|te"],["Hexe",["die","e","Nomen"],2,"He|xe"],["hier",["funktion","ie","vokalisiertes r","h100"],1,""],["hilft",["Verb"],1,""],["hinein",["funktion","ei"],2,"hi|nein"],["hinter",["funktion","er/ern"],2,"hin|ter"],["hoffen",["en","Verb"],2,"hof|fen"],["Hose",["die","e","ö","Nomen","Bildwort"],2,"Ho|se"],["Hummel",["die","el/eln","mm","Nomen"],2,"Hum|mel"],["Hund",["der","d/t","Nomen","Bildwort"],1,""],["Hunger",["der","ng","er/ern","Nomen"],2,"Hun|ger"],["hungrig",["ng","g/k","Adjektiv"],2,"hung|rig"],["hält",["ä","Verb"],1,""],["hören",["en","Verb"],2,"hö|ren"],["ich",["ch","h100"],1,""],["Idee",["die","Doppelvokal","Nomen"],2,"I|dee"],["ihm",["funktion","Dehnungs-h","h100"],1,""],["ihn",["funktion","Dehnungs-h","h100"],1,""],["ihnen",["h100"],2,"ih|nen"],["ihr",["funktion","vokalisiertes r","Dehnungs-h","h100"],1,""],["ihre",["h100"],2,"ih|re"],["im",["funktion","h100"],1,""],["immer",["funktion","er/ern","mm"],2,"im|mer"],["in",["funktion","h100"],1,""],["ins",[],1,""],["isst",["ss","Verb"],1,""],["ist",["funktion","Verb","Präteritum unregelmäßig","h100"],1,""],["ja",["funktion"],1,""],["Jacke",["die","e","ck","Nomen","Bildwort"],2,"Ja|cke"],["Jahr",["das","vokalisiertes r","Dehnungs-h","Nomen"],1,""],["jede",["funktion","e"],2,"je|de"],["jetzt",["funktion","tz"],1,""],["jung",["ng","ü","g/k","Adjektiv"],1,""],["Junge",["der","ng","e","Nomen"],2,"Jun|ge"],["kann",["nn","Verb","h100"],1,""],["kaputt",["tt","Adjektiv"],2,"ka|putt"],["Karten",["die","en","vokalisiertes r","Nomen","Bildwort"],2,"Kar|ten"],["Katze",["die","e","tz","Nomen","Bildwort"],2,"Kat|ze"],["kaufen",["au","en","äu","Verb"],2,"kau|fen"],["kein",["funktion","ei"],1,""],["kennen",["en","nn","Verb","Präteritum unregelmäßig"],2,"ken|nen"],["Kind",["das","d/t","Nomen"],1,""],["Kirche",["die","ch","e","vokalisiertes r","Nomen","Bildwort"],2,"Kir|che"],["Kirsche",["die","sch","e","vokalisiertes r","Nomen","Bildwort"],2,"Kir|sche"],["klappen",["en","pp","Verb"],2,"klap|pen"],["Klasse",["die","e","ss","Nomen"],2,"Klas|se"],["klein",["ei","Adjektiv"],1,""],["klettern",["er/ern","tt","Verb"],2,"klet|tern"],["klug",["g/k","Adjektiv"],1,""],["Knopf",["der","pf","ö","Nomen"],1,""],["kochen",["ch","en","ö","Verb"],2,"ko|chen"],["kommen",["en","mm","Verb","Präteritum unregelmäßig"],2,"kom|men"],["Kopf",["der","pf","ö","Nomen"],1,""],["Korb",["der","vokalisiertes r","ö","b/p","Nomen"],1,""],["krabbeln",["el/eln","Verb"],2,"krab|beln"],["Kreuz",["das","eu","Nomen"],1,""],["kriegen",["ie","en","Verb"],2,"krie|gen"],["Kuh",["die","silbentrennendes h","ü","Nomen","Bildwort"],1,""],["kurz",["vokalisiertes r","ü","Adjektiv"],1,""],["kämpfen",["pf","en","ä","Verb"],2,"kämp|fen"],["Käse",["der","e","Nomen","Bildwort"],2,"Kä|se"],["können",["en","nn","Verb","Präteritum unregelmäßig","h100"],2,"kön|nen"],["Küche",["die","ch","e","Nomen"],2,"Kü|che"],["lachen",["ch","en","Verb"],2,"la|chen"],["lang",["ng","ä","Adjektiv"],1,""],["langsam",["ng","Adjektiv"],2,"lang|sam"],["lassen",["en","ss","ä","Verb","Präteritum unregelmäßig"],2,"las|sen"],["Laub",["das","b/p","Nomen"],1,""],["laufen",["au","en","äu","Verb","Präteritum unregelmäßig"],2,"lau|fen"],["leer",["vokalisiertes r","Doppelvokal","Adjektiv"],1,""],["Lehrer",["der","er/ern","Dehnungs-h","Nomen"],2,"Leh|rer"],["lernen",["en","vokalisiertes r","Verb"],2,"ler|nen"],["lesen",["en","Verb","Präteritum unregelmäßig"],2,"le|sen"],["letzte",["funktion","e","tz"],2,"letz|te"],["lieb",["ie","b/p","Adjektiv"],1,""],["liegen",["ie","en","Verb","Präteritum unregelmäßig"],2,"lie|gen"],["liest",["ie","Verb"],1,""],["loslassen",["en","ss","ä","Verb","Präteritum unregelmäßig"],3,"los|las|sen"],["lässt",["ss","ä","Verb"],1,""],["läuft",["äu","Verb"],1,""],["Löffel",["der","el/eln","Nomen","Bildwort"],2,"Löf|fel"],["löschen",["en","Verb"],2,"lö|schen"],["Löwe",["der","e","Nomen","Bildwort"],2,"Lö|we"],["machen",["ch","en","Verb"],2,"ma|chen"],["mag",["g/k","Verb"],1,""],["malen",["en","Verb"],2,"ma|len"],["Mama",["die","Nomen"],2,"Ma|ma"],["man",["funktion","h100"],1,""],["Mann",["der","nn","ä","Nomen"],1,""],["Mappe",["die","e","pp","Nomen"],2,"Map|pe"],["Maus",["die","au","äu","Nomen","Bildwort"],1,""],["Meer",["das","vokalisiertes r","Doppelvokal","Nomen"],1,""],["mehr",["funktion","vokalisiertes r","Dehnungs-h","Adjektiv","h100"],1,""],["mein",["funktion","ei"],1,""],["meine",["h100"],2,"mei|ne"],["meistens",["funktion","ei"],2,"meis|tens"],["Messer",["das","er/ern","ss","Nomen","Bildwort"],2,"Mes|ser"],["mich",["funktion","ch","h100"],1,""],["Milch",["die","ch","Nomen","Bildwort"],1,""],["Minute",["die","e","ü","Nomen"],3,"Mi|nu|te"],["mir",["funktion","vokalisiertes r","h100"],1,""],["mit",["funktion","h100"],1,""],["mitnehmen",["en","Dehnungs-h","Verb","Präteritum unregelmäßig"],3,"mit|neh|men"],["Mittag",["der","g/k","Kompositum","Nomen"],2,"Mit|tag"],["Mittwoch",["der","tt","Kompositum","Nomen"],2,"Mitt|woch"],["Mond",["der","d/t","Nomen","Bildwort"],1,""],["Montag",["der","g/k","Kompositum","Nomen"],2,"Mon|tag"],["morgen",["en","vokalisiertes r"],2,"mor|gen"],["Mund",["der","ü","d/t","Nomen","Bildwort"],1,""],["muss",["ss","Verb","h100"],1,""],["Mutter",["die","er/ern","tt","ü","Nomen","Bildwort"],2,"Mut|ter"],["möchten",["ch","en","Verb"],2,"möch|ten"],["mögen",["en","Verb","Präteritum unregelmäßig"],2,"mö|gen"],["müssen",["en","ss","ü","Verb","Präteritum unregelmäßig"],2,"müs|sen"],["Mütze",["die","e","tz","Nomen","Bildwort"],2,"Müt|ze"],["nach",["funktion","ch","h100"],1,""],["Nachbar",["der","ch","vokalisiertes r","Nomen"],2,"Nach|bar"],["Nachmittag",["der","ch","tt","g/k","Kompositum","Nomen"],3,"Nach|mit|tag"],["Nase",["die","e","Nomen","Bildwort"],2,"Na|se"],["Nashorn",["das","vokalisiertes r","ö","Kompositum","Nomen","Bildwort"],2,"Nas|horn"],["nehmen",["en","Dehnungs-h","Verb","Präteritum unregelmäßig"],2,"neh|men"],["nein",["funktion","ei"],1,""],["Nest",["das","Nomen","Bildwort"],1,""],["nett",["tt","Adjektiv"],1,""],["neu",["eu","Adjektiv"],1,""],["nicht",["funktion","ch","h100"],1,""],["nichts",["funktion","ch"],1,""],["nie",["funktion","ie"],1,""],["nimmt",["mm","Verb"],1,""],["nirgendwo",["vokalisiertes r","d/t"],3,"nir|gend|wo"],["noch",["funktion","ch","h100"],1,""],["Note",["die","e","Nomen"],2,"No|te"],["nun",["funktion","h100"],1,""],["nur",["funktion","vokalisiertes r","h100"],1,""],["nächste",["funktion","ch","e","ä"],2,"nächs|te"],["Nähe",["die","e","silbentrennendes h","ä","Nomen"],2,"Nä|he"],["nämlich",["funktion","ch"],2,"näm|lich"],["ob",["funktion","b/p"],1,""],["oder",["funktion","er/ern","h100"],2,"o|der"],["oft",["funktion"],1,""],["ohne",["funktion","e","Dehnungs-h","h100"],2,"oh|ne"],["Oma",["die","Nomen","Bildwort"],2,"O|ma"],["Opa",["der","Nomen","Bildwort"],2,"O|pa"],["paar",["funktion","vokalisiertes r","Doppelvokal"],1,""],["Papa",["der","Nomen"],2,"Pa|pa"],["Papagei",["der","ei","Nomen","Bildwort"],3,"Pa|pa|gei"],["Pappe",["die","e","pp","Nomen"],2,"Pap|pe"],["passieren",["ie","en","vokalisiertes r","ss","Verb"],3,"pas|sie|ren"],["Pferd",["das","pf","vokalisiertes r","d/t","Nomen","Bildwort"],1,""],["Pflanze",["die","pf","e","Nomen"],2,"Pflan|ze"],["Pflaster",["das","pf","er/ern","st","Nomen"],2,"Pflas|ter"],["pflücken",["pf","en","ck","Verb"],2,"pflü|cken"],["Pinsel",["der","el/eln","Nomen","Bildwort"],2,"Pin|sel"],["Platz",["der","tz","ä","Nomen"],1,""],["plötzlich",["ch","tz","Adjektiv"],2,"plötz|lich"],["Pullover",["der","er/ern","ll","Nomen"],3,"Pul|lo|ver"],["Puppe",["die","e","pp","ü","Nomen","Bildwort"],2,"Pup|pe"],["Rauch",["der","ch","au","äu","Nomen"],1,""],["rechnen",["ch","en","Verb"],2,"rech|nen"],["Regen",["der","en","Nomen","Bildwort"],2,"Re|gen"],["reiten",["ei","en","Verb","Präteritum unregelmäßig"],2,"rei|ten"],["rennen",["en","nn","Verb","Präteritum unregelmäßig"],2,"ren|nen"],["Rettung",["die","ng","tt","Nomen"],2,"Ret|tung"],["Rock",["der","ck","ö","Nomen","Bildwort"],1,""],["rufen",["en","Verb","Präteritum unregelmäßig"],2,"ru|fen"],["ruhig",["silbentrennendes h","g/k","Adjektiv"],2,"ru|hig"],["Sache",["die","ch","e","Nomen"],2,"Sa|che"],["sagen",["en","Verb"],2,"sa|gen"],["sammeln",["el/eln","mm","Verb"],2,"sam|meln"],["Samstag",["der","g/k","Nomen"],2,"Sams|tag"],["Schaf",["das","sch","Nomen","Bildwort"],1,""],["schaffen",["sch","en","Verb","Präteritum unregelmäßig"],2,"schaf|fen"],["Schal",["der","sch","Nomen","Bildwort"],1,""],["schauen",["sch","au","en","Verb"],2,"schau|en"],["Schaufel",["die","sch","au","el/eln","Nomen","Bildwort"],2,"Schau|fel"],["Schaukel",["die","sch","au","el/eln","Nomen","Bildwort"],2,"Schau|kel"],["schaukeln",["sch","au","el/eln","Verb"],2,"schau|keln"],["schenken",["sch","en","Verb"],2,"schen|ken"],["Schiff",["das","sch","Nomen","Bildwort"],1,""],["schimpfen",["pf","en","Verb"],2,"schimp|fen"],["schlafen",["sch","en","ä","Verb","Präteritum unregelmäßig"],2,"schla|fen"],["schlecht",["sch","ch","Adjektiv"],1,""],["schlimm",["sch","mm","Adjektiv"],1,""],["Schloss",["das","sch","ss","Nomen","Bildwort"],1,""],["Schluss",["der","sch","ss","Nomen"],1,""],["schläft",["ä","Verb"],1,""],["Schmetterling",["der","ng","sch","er/ern","tt","Nomen"],3,"Schmet|ter|ling"],["schmutzig",["tz","g/k","Adjektiv"],2,"schmut|zig"],["Schnee",["der","Doppelvokal","Nomen"],1,""],["schneiden",["sch","ei","en","Verb","Präteritum unregelmäßig"],2,"schnei|den"],["schnell",["sch","ll","Adjektiv"],1,""],["Schnupfen",["der","pf","en","Nomen"],2,"Schnup|fen"],["schon",["funktion","sch","h100"],1,""],["Schrank",["der","Nomen"],1,""],["schrecklich",["sch","ch","ck","Adjektiv"],2,"schreck|lich"],["schreiben",["sch","ei","en","Verb","Präteritum unregelmäßig"],2,"schrei|ben"],["schreien",["sch","ei","en","Verb","Präteritum unregelmäßig"],2,"schrei|en"],["Schule",["die","sch","e","Nomen","Bildwort"],2,"Schu|le"],["schwarz",["sch","vokalisiertes r","Adjektiv"],1,""],["Schwein",["das","sch","ei","Nomen","Bildwort"],1,""],["schwimmen",["sch","en","mm","Verb","Präteritum unregelmäßig"],2,"schwim|men"],["schön",["sch","Adjektiv"],1,""],["See",["der","Doppelvokal","Nomen"],1,""],["sehen",["en","silbentrennendes h","Verb","Präteritum unregelmäßig"],2,"se|hen"],["sehr",["funktion","vokalisiertes r","Dehnungs-h","h100"],1,""],["sei",["h100","Verb"],1,""],["sein",["funktion","ei","Verb","Präteritum unregelmäßig","h100"],1,""],["seine",["h100"],2,"sei|ne"],["seiner",["h100"],2,"sei|ner"],["seit",["funktion","ei"],1,""],["Seite",["die","ei","e","Nomen"],2,"Sei|te"],["selbst",["h100"],1,""],["sich",["funktion","ch","h100"],1,""],["sie",["funktion","ie","h100"],1,""],["sieht",["ie","silbentrennendes h","Verb"],1,""],["sind",["funktion","d/t","Verb","h100"],1,""],["singen",["ng","en","Verb","Präteritum unregelmäßig"],2,"sin|gen"],["sitzen",["en","tz","Verb","Präteritum unregelmäßig"],2,"sit|zen"],["so",["h100"],1,""],["sollen",["en","ll","Verb"],2,"sol|len"],["Sonne",["die","e","nn","Nomen","Bildwort"],2,"Son|ne"],["Sonntag",["der","nn","ä","g/k","Kompositum","Nomen"],2,"Sonn|tag"],["Spaß",["der","sp","ß","ä","Nomen"],1,""],["Spiegel",["der","ie","el/eln","sp","Nomen","Bildwort"],2,"Spie|gel"],["spielen",["ie","en","sp","Verb"],2,"spie|len"],["Spinne",["die","sp","nn","Nomen"],2,"Spin|ne"],["Sport",["der","vokalisiertes r","sp","Nomen"],1,""],["springen",["ng","en","sp","Verb","Präteritum unregelmäßig"],2,"sprin|gen"],["spritzen",["en","sp","tz","Verb"],2,"sprit|zen"],["spät",["sp","Adjektiv"],1,""],["Stadt",["die","st","ä","Nomen"],1,""],["stehen",["en","silbentrennendes h","st","Verb","Präteritum unregelmäßig"],2,"ste|hen"],["steigen",["ei","en","st","Verb","Präteritum unregelmäßig"],2,"stei|gen"],["Stein",["der","ei","st","Nomen"],1,""],["stellen",["en","st","ll","Verb"],2,"stel|len"],["Stern",["der","vokalisiertes r","st","Nomen","Bildwort"],1,""],["Straße",["die","e","st","ß","Nomen"],2,"Stra|ße"],["streiten",["ei","en","st","Verb","Präteritum unregelmäßig"],2,"strei|ten"],["Stunde",["die","e","st","ü","Nomen"],2,"Stun|de"],["Stück",["das","st","ck","Nomen"],1,""],["süß",["ß","Adjektiv"],1,""],["Tafel",["die","el/eln","Nomen","Bildwort"],2,"Ta|fel"],["Tag",["der","ä","g/k","Nomen"],1,""],["Tasche",["die","sch","e","ä","Nomen"],2,"Ta|sche"],["Tasse",["die","e","ss","ä","Nomen","Bildwort"],2,"Tas|se"],["Teller",["der","er/ern","ll","Nomen","Bildwort"],2,"Tel|ler"],["Tipp",["der","pp","Nomen"],1,""],["tippen",["en","pp","Verb"],2,"tip|pen"],["Tisch",["der","sch","Nomen","Bildwort"],1,""],["Tod",["der","ö","d/t","Nomen"],1,""],["toll",["ll","Adjektiv"],1,""],["tot",["ö","Adjektiv"],1,""],["tragen",["en","ä","Verb","Präteritum unregelmäßig"],2,"tra|gen"],["Treppe",["die","e","pp","Nomen","Bildwort"],2,"Trep|pe"],["trinken",["en","Verb","Präteritum unregelmäßig"],2,"trin|ken"],["trägt",["ä","Verb"],1,""],["tun",["Verb","Präteritum unregelmäßig"],1,""],["Uhr",["die","vokalisiertes r","Dehnungs-h","Nomen","Bildwort"],1,""],["Uhu",["der","silbentrennendes h","Nomen","Bildwort"],2,"U|hu"],["um",["funktion","h100"],1,""],["und",["funktion","h100"],1,""],["Ungeheuer",["das","eu","er/ern","silbentrennendes h","ge","Nomen"],4,"Un|ge|heu|er"],["uns",["funktion","h100"],1,""],["unter",["funktion","er/ern","h100"],2,"un|ter"],["Urlaub",["der","au","vokalisiertes r","b/p","Nomen"],2,"Ur|laub"],["Vampir",["der","vokalisiertes r","Nomen"],2,"Vam|pir"],["Vater",["der","er/ern","ä","Nomen","Bildwort"],2,"Va|ter"],["verbieten",["ie","en","vokalisiertes r","ver","Verb","Präteritum unregelmäßig"],3,"ver|bie|ten"],["verdoppeln",["el/eln","vokalisiertes r","pp","ver","Verb"],3,"ver|dop|peln"],["vergessen",["en","vokalisiertes r","ss","ver","Verb","Präteritum unregelmäßig"],3,"ver|ges|sen"],["vergisst",["vokalisiertes r","ss","ver","Verb"],2,"ver|gisst"],["Verkäufer",["der","er/ern","vokalisiertes r","äu","ver","Nomen"],3,"Ver|käu|fer"],["verletzen",["en","vokalisiertes r","tz","ver","Verb"],3,"ver|let|zen"],["verlieren",["ie","en","vokalisiertes r","ver","Verb","Präteritum unregelmäßig"],3,"ver|lie|ren"],["vermissen",["en","vokalisiertes r","ss","ver","Verb"],3,"ver|mis|sen"],["verrückt",["vokalisiertes r","ck","ver","Adjektiv"],2,"ver|rückt"],["versprechen",["en","vokalisiertes r","sp","ver","Verb","Präteritum unregelmäßig"],3,"ver|spre|chen"],["verspricht",["vokalisiertes r","ver","Verb"],2,"ver|spricht"],["verstecken",["en","vokalisiertes r","st","ck","ver","Verb"],3,"ver|ste|cken"],["versuchen",["en","vokalisiertes r","ver","Verb"],3,"ver|su|chen"],["viel",["funktion","ie","Adjektiv"],1,""],["vielleicht",["ie","ch","ei"],2,"viel|leicht"],["vier",["ie","vokalisiertes r"],1,""],["Vogel",["der","el/eln","ö","Nomen","Bildwort"],2,"Vo|gel"],["voll",["ll","b/p","Adjektiv"],1,""],["vom",["funktion","h100"],1,""],["von",["funktion","h100"],1,""],["vor",["funktion","vokalisiertes r","vor","h100"],1,""],["voraus",["au","vokalisiertes r","vor"],2,"vo|raus"],["vorbei",["funktion","ei","vokalisiertes r","vor"],2,"vor|bei"],["Vorfahrt",["die","vokalisiertes r","Dehnungs-h","vor","Nomen"],2,"Vor|fahrt"],["Vorname",["der","e","vokalisiertes r","vor","Nomen"],3,"Vor|na|me"],["Vorschlag",["der","vokalisiertes r","ä","g/k","vor","Nomen"],2,"Vor|schlag"],["vorsichtig",["vokalisiertes r","g/k","vor","Adjektiv"],3,"vor|sich|tig"],["Vorteil",["der","ei","vokalisiertes r","vor","Nomen"],2,"Vor|teil"],["Waage",["die","e","Doppelvokal","Nomen"],2,"Waa|ge"],["wachen",["ch","en","ä","Verb"],2,"wa|chen"],["wachsen",["ch","en","ä","Verb","Präteritum unregelmäßig"],2,"wach|sen"],["wahr",["vokalisiertes r","Dehnungs-h","Adjektiv"],1,""],["Wald",["der","ä","d/t","Nomen"],1,""],["wann",["funktion","nn"],1,""],["war",["h100","Verb"],1,""],["warum",["funktion"],2,"wa|rum"],["was",["funktion","h100"],1,""],["Wasser",["das","er/ern","ss","ä","Nomen"],2,"Was|ser"],["weg",["funktion","g/k"],1,""],["Weg",["der","ä","g/k","Nomen"],1,""],["Weihnachten",["das","ch","ei","en","silbentrennendes h","Kompositum","Nomen"],3,"Weih|nach|ten"],["weil",["funktion","ei"],1,""],["Weile",["die","ei","e","Nomen"],2,"Wei|le"],["weinen",["ei","en","Verb"],2,"wei|nen"],["weiter",["ei","er/ern"],2,"wei|ter"],["weiß",["ei","ß","Adjektiv"],1,""],["welche",["h100"],2,"wel|che"],["welcher",["ch","er/ern"],2,"wel|cher"],["Welt",["die","Nomen"],1,""],["wem",["funktion"],1,""],["wen",[],1,""],["wenig",["funktion","g/k","Adjektiv"],2,"we|nig"],["wenn",["funktion","nn","h100"],1,""],["wer",["funktion","vokalisiertes r"],1,""],["werden",["en","vokalisiertes r","Verb","Präteritum unregelmäßig","h100"],2,"wer|den"],["werfen",["en","vokalisiertes r","Verb","Präteritum unregelmäßig"],2,"wer|fen"],["wie",["funktion","ie","h100"],1,""],["wieder",["funktion","ie","er/ern","h100"],2,"wie|der"],["will",["ll","Verb"],1,""],["wir",["funktion","vokalisiertes r","h100"],1,""],["wird",["funktion","vokalisiertes r","d/t","Verb","h100"],1,""],["wirft",["vokalisiertes r","Verb"],1,""],["wissen",["en","ss","Verb","Präteritum unregelmäßig"],2,"wis|sen"],["wo",["h100"],1,""],["wohnen",["en","Dehnungs-h","Verb"],2,"woh|nen"],["Wolke",["die","e","ö","Nomen","Bildwort"],2,"Wol|ke"],["wollen",["en","ll","Verb"],2,"wol|len"],["wächst",["ä","Verb"],1,""],["wütend",["en","ü","d/t","Adjektiv"],2,"wü|tend"],["Zahn",["der","Dehnungs-h","ä","Nomen"],1,""],["Zeit",["die","ei","Nomen","h100"],1,""],["Ziege",["die","ie","e","Nomen","Bildwort"],2,"Zie|ge"],["ziehen",["ie","en","silbentrennendes h","Verb","Präteritum unregelmäßig"],2,"zie|hen"],["Zimmer",["das","er/ern","mm","Nomen"],2,"Zim|mer"],["Zitrone",["die","e","Nomen","Bildwort"],3,"Zi|tro|ne"],["Zoo",["der","Doppelvokal","Nomen"],1,""],["zu",["funktion","h100"],1,""],["zuerst",["vokalisiertes r"],2,"zu|erst"],["Zug",["der","ü","g/k","Nomen","Bildwort"],1,""],["zum",["funktion","h100"],1,""],["zur",["funktion","vokalisiertes r","h100"],1,""],["zurück",["ck"],2,"zu|rück"],["zusammen",["en","mm"],3,"zu|sam|men"],["zwei",["ei"],1,""],["über",["funktion","er/ern","h100"],2,"ü|ber"]];
+
+  const DOPPEL = ["ck","tz","ss","ll","mm","nn","pp","tt"];
+  const UMLAUT = ["ä","äu","ö","ü"];
+  const AUSLAUT = ["d/t","g/k","b/p"];
+  const ARTIKEL = ["der","die","das"];
+  const WORTARTEN = ["Nomen","Verb","Adjektiv"];
+
+  const NAMEN = {
+    "funktion": "häufig gebraucht (NRW)", "h100": "100 häufigste", "Bildwort": "Bild-Wort-Schatz",
+    "Präteritum unregelmäßig": "unregelm. Präteritum", "Kompositum": "zusammengesetzt",
+    "ver": "ver-", "vor": "vor-", "ge": "ge-",
+    "e": "-e", "en": "-en", "er/ern": "-er/-ern", "el/eln": "-el/-eln",
+    "ä": "ä ← a", "äu": "äu ← au", "ö": "ö ← o", "ü": "ü ← u",
+    "d/t": "d/t am Ende", "g/k": "g/k am Ende", "b/p": "b/p am Ende",
+    "Doppelvokal": "Doppelvokal", "Dehnungs-h": "Dehnungs-h"
+  };
+
+  const WOERTER = DATEN.map(([wort, tags, silben, trennung]) => ({
+    wort, tags, silben,
+    teile: trennung ? trennung.split("|") : [wort],
+    artikel: ARTIKEL.find(a => tags.includes(a)) || "",
+    wortart: WORTARTEN.find(a => tags.includes(a)) || "andere"
+  }));
+
+  const $ = id => document.getElementById(id);
+  const zeileEl = $("zeile"), wortEl = $("wort"), artikelEl = $("artikel"), textEl = $("text"),
+        markeEl = $("marke"), standEl = $("stand"), balkenEl = $("balken"), listeEl = $("liste"),
+        merkmaleEl = $("merkmale"), btnNeu = $("btn-neu"), btnArtikel = $("btn-artikel"),
+        btnMerkmale = $("btn-merkmale"), boegenEl = $("boegen"), btnBoegen = $("btn-boegen"), listeTitel = $("liste-titel");
+  const fSilben = $("f-silben"), fWortart = $("f-wortart"), fGruppe = $("f-gruppe"), fPhaenomen = $("f-phaenomen");
+  const L = { ober: $("l-ober"), mitte: $("l-mitte"), grund: $("l-grund"), unter: $("l-unter") };
+
+  let pool = [];         // Indizes in WOERTER
+  let stapel = [];
+  let gezogen = new Set();
+  let letztes = null;
+  let mitArtikel = true;
+  let mitMerkmalen = false;
+  let mitBoegen = true;
+  let praes = false;
+  let metrik = null;
+
+  function passt(w, i) {
+    const wa = fWortart.value, gr = fGruppe.value, ph = fPhaenomen.value;
+    if (gr.startsWith("g:")) {
+      const menge = gruppenIndex.get(gr.slice(2));
+      if (!menge || !menge.has(i)) return false;
+    }
+    const si = fSilben.value;
+    if (si && Math.min(w.silben, 3) !== Number(si)) return false;
+    if (wa && w.wortart !== wa) return false;
+    if (gr && !gr.startsWith("g:") && !w.tags.includes(gr)) return false;
+    if (ph) {
+      if (ph === "doppel") return DOPPEL.some(t => w.tags.includes(t));
+      if (ph === "umlaut") return UMLAUT.some(t => w.tags.includes(t));
+      if (ph === "auslaut") return AUSLAUT.some(t => w.tags.includes(t));
+      return w.tags.includes(ph);
+    }
+    return true;
+  }
+
+  function anzeigeText(w, artikel) {
+    return (artikel && w.artikel ? w.artikel + " " : "") + w.wort;
+  }
+
+  function listeBauen() {
+    listeEl.textContent = "";
+    pool.forEach(i => {
+      const li = document.createElement("li");
+      li.textContent = anzeigeText(WOERTER[i], true);
+      li.dataset.i = i;
+      listeEl.appendChild(li);
+    });
+    listeTitel.textContent = `Wörter in der Auswahl (${pool.length})`;
+  }
+
+  function poolNeu() {
+    pool = WOERTER.map((_, i) => i).filter(i => (fGruppe.value.startsWith("g:") || i < BASIS_ANZAHL) && passt(WOERTER[i], i));
+    letztes = null;
+    listeBauen();
+    stapel = [];
+    gezogen = new Set();
+    if (pool.length === 0) {
+      btnNeu.disabled = true;
+      artikelEl.textContent = "";
+      textEl.textContent = "–";
+      merkmaleEl.textContent = "";
+      standEl.textContent = "Keine Wörter für diese Auswahl. Ändere einen Filter.";
+      balkenEl.style.width = "0";
+      darstellen();
+      return;
+    }
+    btnNeu.disabled = false;
+    neuesWort();
+  }
+
+  function mischen() {
+    stapel = pool.slice();
+    for (let i = stapel.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [stapel[i], stapel[j]] = [stapel[j], stapel[i]];
+    }
+    if (letztes !== null && stapel.length > 1 && stapel[stapel.length - 1] === letztes) {
+      [stapel[0], stapel[stapel.length - 1]] = [stapel[stapel.length - 1], stapel[0]];
+    }
+    gezogen = new Set();
+    listeEl.querySelectorAll("li").forEach(li => li.classList.remove("gezogen"));
+  }
+
+  // Schriftmaße (Anteile der Schriftgröße) für Oberlänge, x-Höhe, Unterlänge
+  function schriftMessen() {
+    const c = document.createElement("canvas").getContext("2d");
+    c.font = '100px "Andika", "Segoe UI", system-ui, sans-serif';
+    const m = t => c.measureText(t);
+    metrik = {
+      ober: Math.max(m("k").actualBoundingBoxAscent, m("H").actualBoundingBoxAscent) / 100,
+      mitte: m("x").actualBoundingBoxAscent / 100,
+      unter: m("g").actualBoundingBoxDescent / 100
+    };
+  }
+
+  function groesseAnpassen() {
+    const max = praes
+      ? Math.max(48, Math.min(260, window.innerWidth * 0.16, window.innerHeight * 0.26))
+      : Math.min(88, Math.max(44, window.innerWidth * 0.13));
+    zeileEl.style.setProperty("--wortgroesse", max + "px");
+    const verfuegbar = zeileEl.clientWidth - 24;
+    const breite = wortEl.scrollWidth;
+    if (breite > verfuegbar) {
+      zeileEl.style.setProperty("--wortgroesse", Math.floor(max * verfuegbar / breite) + "px");
+    }
+  }
+
+  function linienSetzen() {
+    if (!metrik) return;
+    const fs = parseFloat(getComputedStyle(zeileEl).fontSize);
+    const grund = markeEl.getBoundingClientRect().top - zeileEl.getBoundingClientRect().top;
+    L.grund.style.top = grund + "px";
+    L.mitte.style.top = (grund - metrik.mitte * fs) + "px";
+    L.ober.style.top = (grund - metrik.ober * fs) + "px";
+    L.unter.style.top = (grund + metrik.unter * fs) + "px";
+  }
+
+  function silbeSpan(text) {
+    const s = document.createElement("span");
+    s.className = "silbe";
+    s.textContent = text;
+    return s;
+  }
+
+  // Silbenbögen unter jede Silbe zeichnen (unterhalb der Unterlinie)
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function boegenSetzen() {
+    boegenEl.textContent = "";
+    if (!mitBoegen || !metrik) return;
+    const fs = parseFloat(getComputedStyle(zeileEl).fontSize);
+    const zr = zeileEl.getBoundingClientRect();
+    const grund = markeEl.getBoundingClientRect().top - zr.top;
+    const y = grund + metrik.unter * fs + fs * 0.1;
+    const tiefe = fs * 0.22;
+    const rand = fs * 0.05;
+    const staerke = Math.max(2, fs * 0.035);
+    wortEl.querySelectorAll(".silbe").forEach(s => {
+      if (s.offsetParent === null) return;
+      const r = s.getBoundingClientRect();
+      const x1 = r.left - zr.left + rand, x2 = r.right - zr.left - rand;
+      if (x2 <= x1) return;
+      const p = document.createElementNS(SVGNS, "path");
+      p.setAttribute("d", `M ${x1} ${y} Q ${(x1 + x2) / 2} ${y + tiefe * 2} ${x2} ${y}`);
+      p.setAttribute("stroke-width", staerke);
+      boegenEl.appendChild(p);
+    });
+  }
+
+  function darstellen() { groesseAnpassen(); linienSetzen(); boegenSetzen(); }
+
+  function merkmaleSetzen(w) {
+    merkmaleEl.textContent = "";
+    merkmaleEl.hidden = !mitMerkmalen;
+    const tags = [w.silben === 1 ? "1 Silbe" : w.silben + " Silben"].concat(w.tags.filter(t => !ARTIKEL.includes(t)));
+    tags.forEach(t => {
+      const li = document.createElement("li");
+      li.textContent = NAMEN[t] || t;
+      merkmaleEl.appendChild(li);
+    });
+  }
+
+  function wortSetzen(i) {
+    const w = WOERTER[i];
+    artikelEl.textContent = "";
+    if (w.artikel) {
+      artikelEl.append(silbeSpan(w.artikel), " ");
+    }
+    artikelEl.hidden = !mitArtikel || !w.artikel;
+    textEl.textContent = "";
+    w.teile.forEach(t => textEl.appendChild(silbeSpan(t)));
+    merkmaleSetzen(w);
+    darstellen();
+  }
+
+  function zeigen(i) {
+    letztes = i;
+    gezogen.add(i);
+    wortSetzen(i);
+    wortEl.classList.remove("neu");
+    void wortEl.offsetWidth;
+    wortEl.classList.add("neu");
+    const li = listeEl.querySelector(`li[data-i="${i}"]`);
+    if (li) li.classList.add("gezogen");
+    const n = gezogen.size, gesamt = pool.length;
+    standEl.textContent = n === gesamt
+      ? `Alle ${gesamt} Wörter der Auswahl gezeigt – der nächste Klick startet eine neue Runde`
+      : `${n} von ${gesamt} Wörtern gezeigt`;
+    balkenEl.style.width = (n / gesamt * 100) + "%";
+  }
+
+  function neuesWort() {
+    if (pool.length === 0) return;
+    if (stapel.length === 0) mischen();
+    zeigen(stapel.pop());
+  }
+
+  btnNeu.addEventListener("click", neuesWort);
+  $("btn-reset").addEventListener("click", () => { letztes = null; stapel = []; neuesWort(); });
+  btnArtikel.addEventListener("click", () => {
+    mitArtikel = !mitArtikel;
+    btnArtikel.setAttribute("aria-pressed", String(mitArtikel));
+    if (letztes !== null) wortSetzen(letztes);
+  });
+  btnBoegen.addEventListener("click", () => {
+    mitBoegen = !mitBoegen;
+    btnBoegen.setAttribute("aria-pressed", String(mitBoegen));
+    boegenSetzen();
+  });
+  btnMerkmale.addEventListener("click", () => {
+    mitMerkmalen = !mitMerkmalen;
+    btnMerkmale.setAttribute("aria-pressed", String(mitMerkmalen));
+    if (letztes !== null) merkmaleSetzen(WOERTER[letztes]);
+  });
+  [fWortart, fSilben, fGruppe, fPhaenomen].forEach(s => s.addEventListener("change", poolNeu));
+  // Präsentationsmodus
+  let hinweisTimer = null;
+  const boardEl = document.querySelector(".board");
+  const hinweisEl = $("praes-hinweis");
+
+  function praesStarten() {
+    praes = true;
+    document.body.classList.add("praes");
+    if (document.activeElement) document.activeElement.blur();
+    hinweisEl.classList.remove("weg");
+    clearTimeout(hinweisTimer);
+    hinweisTimer = setTimeout(() => hinweisEl.classList.add("weg"), 4000);
+    const el = document.documentElement;
+    try {
+      const r = el.requestFullscreen && el.requestFullscreen();
+      if (r && r.catch) r.catch(() => {});
+    } catch (_) {}
+    darstellen();
+  }
+
+  function praesBeenden() {
+    if (!praes) return;
+    praes = false;
+    document.body.classList.remove("praes");
+    clearTimeout(hinweisTimer);
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    } catch (_) {}
+    darstellen();
+  }
+
+  $("btn-praes").addEventListener("click", praesStarten);
+  $("btn-ende").addEventListener("click", e => { e.stopPropagation(); praesBeenden(); });
+  boardEl.addEventListener("click", () => { if (praes) neuesWort(); });
+  document.addEventListener("fullscreenchange", () => {
+    if (!document.fullscreenElement && praes) praesBeenden();
+    else darstellen();
+  });
+
+  document.addEventListener("keydown", e => {
+    if (praes) {
+      if (e.code === "Escape") { praesBeenden(); return; }
+      if (["Space", "ArrowRight", "Enter", "PageDown"].includes(e.code)) {
+        e.preventDefault();
+        neuesWort();
+      }
+      return;
+    }
+    if (e.code === "Space" && e.target === document.body) {
+      e.preventDefault();
+      neuesWort();
+    }
+  });
+  window.addEventListener("resize", darstellen);
+
+
+  // ---------- Eigene Gruppen ----------
+  const BASIS_ANZAHL = WOERTER.length;
+  const basisIndex = new Map();
+  WOERTER.forEach((w, i) => { if (!basisIndex.has(w.wort)) basisIndex.set(w.wort, i); });
+  const eigenIndex = new Map();      // Schlüssel -> Index in WOERTER
+  const gruppenIndex = new Map();    // Gruppen-ID -> Set von Indizes
+  let gruppen = [];                  // [{id, name, woerter}]
+  let speicher = { art: "lokal" };   // "konto" (claude.ai) oder "lokal" (dieser Browser)
+  const LOKAL_KEY = "wortblitz-gruppen";
+
+  const VOKAL2 = ["äu", "eu", "ei", "ai", "au", "ie", "aa", "ee", "oo"];
+  const KONS = ["sch", "ch", "ck", "ph", "qu"];
+  function silbieren(wort) {
+    const s = wort.toLowerCase();
+    const t = [];
+    for (let i = 0; i < s.length;) {
+      const g = KONS.concat(VOKAL2).find(x => s.startsWith(x, i)) || s[i];
+      t.push(g); i += g.length;
+    }
+    const istV = g => "aeiouäöüy".includes(g[0]);
+    const kern = t.map((g, k) => istV(g) ? k : -1).filter(k => k >= 0);
+    const schnitte = [];
+    for (let n = 0; n + 1 < kern.length; n++) {
+      const a = kern[n], b = kern[n + 1], anzahl = b - a - 1;
+      if (anzahl === 0) schnitte.push(b);
+      else if (anzahl === 1) schnitte.push(a + 1);
+      else {
+        const vor = t[b - 2], letzter = t[b - 1];
+        const anlaut = "rl".includes(letzter) && ["b", "d", "f", "g", "k", "p", "t", "sch", "ch"].includes(vor);
+        schnitte.push(anlaut ? b - 2 : b - 1);
+      }
+    }
+    const pos = [0];
+    t.forEach(g => pos.push(pos[pos.length - 1] + g.length));
+    const teile = [];
+    let p = 0;
+    schnitte.forEach(c => { teile.push(wort.slice(pos[p], pos[c])); p = c; });
+    teile.push(wort.slice(pos[p]));
+    return teile.filter(Boolean);
+  }
+
+  // Ein Eintrag aus dem Editor -> Index in WOERTER
+  function eintragAufloesen(roh) {
+    let text = roh.trim().replace(/\s+/g, " ");
+    if (!text) return null;
+    let artikel = "";
+    const m = text.match(/^(der|die|das)\s+(.+)$/i);
+    if (m) { artikel = m[1].toLowerCase(); text = m[2]; }
+    const mitStrich = text.includes("-") && !/^-|-$/.test(text);
+    const wort = text.replace(/-/g, "");
+    if (!wort || wort.length > 40) return null;
+    if (!mitStrich && basisIndex.has(wort)) {
+      const i = basisIndex.get(wort);
+      if (!artikel || WOERTER[i].artikel === artikel || !WOERTER[i].artikel) return i;
+    }
+    const teile = mitStrich ? text.split("-").filter(Boolean) : silbieren(wort);
+    const schluessel = artikel + "|" + teile.join("|");
+    if (eigenIndex.has(schluessel)) return eigenIndex.get(schluessel);
+    const basis = basisIndex.has(wort) ? WOERTER[basisIndex.get(wort)] : null;
+    const eintrag = {
+      wort,
+      tags: basis ? basis.tags.slice() : ["eigen"],
+      silben: teile.length,
+      teile,
+      artikel: artikel || (basis ? basis.artikel : ""),
+      wortart: basis ? basis.wortart : (artikel || /^[A-ZÄÖÜ]/.test(wort) ? "Nomen" : "andere"),
+      eigen: !basis
+    };
+    WOERTER.push(eintrag);
+    const i = WOERTER.length - 1;
+    eigenIndex.set(schluessel, i);
+    return i;
+  }
+
+  function eintraegeLesen(text) {
+    const gesehen = new Set();
+    const liste = [];
+    text.split(/[\n,;]+/).forEach(r => {
+      const s = r.trim().replace(/\s+/g, " ");
+      if (s && !gesehen.has(s.toLowerCase())) { gesehen.add(s.toLowerCase()); liste.push(s); }
+    });
+    return liste;
+  }
+
+  function gruppeGueltig(g) {
+    return g && typeof g.name === "string" && Array.isArray(g.woerter);
+  }
+
+  function gruppenUebernehmen(neu) {
+    gruppen = neu.filter(gruppeGueltig)
+      .map(g => ({ id: String(g.id), name: g.name.slice(0, 60), woerter: g.woerter.filter(x => typeof x === "string").slice(0, 400) }))
+      .sort((a, b) => a.name.localeCompare(b.name, "de"));
+    gruppenIndex.clear();
+    gruppen.forEach(g => {
+      const menge = new Set();
+      g.woerter.forEach(e => { const i = eintragAufloesen(e); if (i !== null) menge.add(i); });
+      gruppenIndex.set(g.id, menge);
+    });
+    gruppenZeichnen();
+    auswahlOptionenZeichnen();
+  }
+
+  const ogGruppen = $("og-gruppen");
+  function auswahlOptionenZeichnen() {
+    const vorher = fGruppe.value;
+    ogGruppen.textContent = "";
+    gruppen.forEach(g => {
+      const o = document.createElement("option");
+      o.value = "g:" + g.id;
+      o.textContent = g.name;
+      ogGruppen.appendChild(o);
+    });
+    ogGruppen.hidden = gruppen.length === 0;
+    if (vorher.startsWith("g:")) {
+      if (gruppenIndex.has(vorher.slice(2))) {
+        fGruppe.value = vorher;
+        poolNeu();
+      } else {
+        fGruppe.value = "";
+        poolNeu();
+      }
+    }
+  }
+
+  const gruppenListeEl = $("gruppen-liste"), gruppenLeerEl = $("gruppen-leer"),
+        statusEl = $("speicher-status"), editorEl = $("editor"),
+        eName = $("e-name"), eWoerter = $("e-woerter"), vorschauEl = $("vorschau"),
+        vorschauKopf = $("vorschau-kopf"), editorFehler = $("editor-fehler"),
+        btnSpeichern = $("btn-speichern"), btnGruppeNeu = $("btn-gruppe-neu");
+  let loeschFrage = null;   // Gruppen-ID, bei der gerade "Wirklich löschen?" steht
+  let bearbeiteId = null;   // null = neue Gruppe
+
+  function gruppenZeichnen() {
+    gruppenListeEl.textContent = "";
+    gruppenLeerEl.hidden = gruppen.length > 0;
+    gruppen.forEach(g => {
+      const li = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "g-name";
+      name.textContent = g.name;
+      const zahl = document.createElement("span");
+      zahl.className = "g-zahl";
+      const n = gruppenIndex.get(g.id)?.size || 0;
+      zahl.textContent = n === 1 ? "1 Wort" : n + " Wörter";
+      const akt = document.createElement("span");
+      akt.className = "g-aktionen";
+      if (loeschFrage === g.id) {
+        const frage = document.createElement("span");
+        frage.className = "frage";
+        frage.textContent = "Wortspeicher wirklich löschen?";
+        akt.append(frage,
+          knopf("Ja, löschen", "klein gefahr", () => gruppeLoeschen(g.id)),
+          knopf("Nein", "klein", () => { loeschFrage = null; gruppenZeichnen(); }));
+      } else {
+        akt.append(
+          knopf("Üben", "klein", () => gruppeUeben(g.id)),
+          knopf("Bearbeiten", "klein", () => editorOeffnen(g)),
+          knopf("Exportieren", "klein", () => exportieren([g], dateiName(g.name))),
+          knopf("Löschen", "klein", () => { loeschFrage = g.id; gruppenZeichnen(); }));
+      }
+      li.append(name, zahl, akt);
+      gruppenListeEl.appendChild(li);
+    });
+  }
+
+  function knopf(text, klasse, fn) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = klasse;
+    b.textContent = text;
+    b.addEventListener("click", fn);
+    return b;
+  }
+
+  function gruppeUeben(id) {
+    fWortart.value = ""; fSilben.value = ""; fPhaenomen.value = "";
+    fGruppe.value = "g:" + id;
+    poolNeu();
+    document.querySelector(".board").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function editorOeffnen(g) {
+    bearbeiteId = g ? g.id : null;
+    $("editor-titel").textContent = g ? "Wortspeicher bearbeiten" : "Neuer Wortspeicher";
+    eName.value = g ? g.name : "";
+    eWoerter.value = g ? g.woerter.join("\n") : "";
+    editorFehler.textContent = "";
+    editorEl.hidden = false;
+    vorschauZeichnen();
+    auswahlInfo();
+    eName.focus();
+  }
+
+  function editorSchliessen() {
+    editorEl.hidden = true;
+    bearbeiteId = null;
+  }
+
+  function vorschauZeichnen() {
+    const eintraege = eintraegeLesen(eWoerter.value);
+    vorschauEl.textContent = "";
+    let eigene = 0;
+    eintraege.slice(0, 400).forEach(e => {
+      const i = eintragAufloesen(e);
+      if (i === null) return;
+      const w = WOERTER[i];
+      const li = document.createElement("li");
+      li.textContent = (w.artikel ? w.artikel + " " : "") + w.teile.join("·");
+      if (w.eigen) { li.className = "eigen"; li.title = "eigenes Wort"; eigene++; }
+      vorschauEl.appendChild(li);
+    });
+    const n = vorschauEl.children.length;
+    vorschauKopf.textContent = n === 0 ? "Noch keine Wörter."
+      : `${n} ${n === 1 ? "Wort" : "Wörter"}` + (eigene ? `, davon ${eigene} eigene (gestrichelt)` : "") + " · Silben mit · getrennt";
+  }
+
+  function auswahlInfo() {
+    $("auswahl-info").textContent = `Aktuelle Auswahl oben: ${pool.length} Wörter`;
+  }
+
+  function auswahlEinfuegen() {
+    const vorhanden = new Set(eintraegeLesen(eWoerter.value).map(s => s.toLowerCase()));
+    const neu = pool.map(i => {
+      const w = WOERTER[i];
+      if (!w.eigen && i < BASIS_ANZAHL) return w.wort;
+      return (w.artikel ? w.artikel + " " : "") + w.teile.join("-");
+    }).filter(s => !vorhanden.has(s.toLowerCase()));
+    if (neu.length === 0) return;
+    eWoerter.value = (eWoerter.value.trim() ? eWoerter.value.trim() + "\n" : "") + neu.join("\n");
+    vorschauZeichnen();
+  }
+
+  async function editorSpeichern(ev) {
+    ev.preventDefault();
+    const name = eName.value.trim();
+    const woerter = eintraegeLesen(eWoerter.value).filter(e => eintragAufloesen(e) !== null);
+    if (!name) { editorFehler.textContent = "Gib dem Wortspeicher einen Namen."; eName.focus(); return; }
+    if (woerter.length === 0) { editorFehler.textContent = "Trag mindestens ein Wort ein."; eWoerter.focus(); return; }
+    if (woerter.length > 400) { editorFehler.textContent = "Ein Wortspeicher kann höchstens 400 Wörter haben."; return; }
+    const id = bearbeiteId || neueId();
+    btnSpeichern.disabled = true;
+    editorFehler.textContent = "";
+    try {
+      await gruppeSchreiben(id, { name, woerter, geaendert: Date.now() });
+      editorSchliessen();
+    } catch (e) {
+      editorFehler.textContent = speicherFehlerText(e);
+    } finally {
+      btnSpeichern.disabled = false;
+    }
+  }
+
+  async function gruppeLoeschen(id) {
+    loeschFrage = null;
+    try {
+      await gruppeEntfernen(id);
+    } catch (e) {
+      statusEl.textContent = speicherFehlerText(e);
+    }
+  }
+
+  function speicherFehlerText(e) {
+    if (e && e.code === "lokal") return "Dieser Browser erlaubt kein Speichern (z. B. privates Fenster). Exportiere deine Wörter, damit sie nicht verloren gehen.";
+    return "Speichern hat nicht geklappt. Versuch es gleich noch einmal.";
+  }
+
+  // --- Speicher: nur lokal in diesem Browser ---
+  function lokalLesen() {
+    try {
+      const roh = localStorage.getItem(LOKAL_KEY);
+      const daten = roh ? JSON.parse(roh) : [];
+      return Array.isArray(daten) ? daten : [];
+    } catch (_) { return []; }
+  }
+  function lokalSchreiben(liste) {
+    try { localStorage.setItem(LOKAL_KEY, JSON.stringify(liste)); return true; }
+    catch (_) { return false; }
+  }
+  function neueId() {
+    return "g" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  async function gruppeSchreiben(id, daten) {
+    const liste = lokalLesen().filter(g => g.id !== id);
+    liste.push({ id, ...daten });
+    if (!lokalSchreiben(liste)) throw { code: "lokal" };
+    gruppenUebernehmen(liste);
+  }
+
+  async function gruppeEntfernen(id) {
+    const liste = lokalLesen().filter(g => g.id !== id);
+    if (!lokalSchreiben(liste)) throw { code: "lokal" };
+    gruppenUebernehmen(liste);
+  }
+
+  // --- Export ---
+  let downloads = null;
+  const exportPanel = $("export-panel"), exportText = $("export-text"), exportMeldung = $("export-meldung");
+
+  function dateiName(name) {
+    const basis = String(name || "wortspeicher").normalize("NFC")
+      .replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim().slice(0, 60) || "wortspeicher";
+    return "Wortblitz - " + basis + ".json";
+  }
+
+  function exportInhalt(liste) {
+    return JSON.stringify({
+      format: "wortblitz-wortspeicher",
+      version: 1,
+      exportiert: new Date().toISOString(),
+      wortspeicher: liste.map(g => ({ name: g.name, woerter: g.woerter }))
+    }, null, 2);
+  }
+
+  async function exportieren(liste, dateiname) {
+    if (!liste.length) {
+      statusEl.textContent = "Es gibt noch keine Wortspeicher zum Exportieren.";
+      return;
+    }
+    const inhalt = exportInhalt(liste);
+    exportPanel.hidden = true;
+    if (downloads) {
+      try {
+        await downloads.save({ filename: dateiname, data: inhalt });
+        statusEl.textContent = liste.length === 1 ? "Wortspeicher exportiert." : `${liste.length} Wortspeicher exportiert.`;
+        return;
+      } catch (e) {
+        if (e && (e.code === "declined" || e.code === "rate_limited")) return;
+      }
+    } else if (!window.claude) {
+      // Eigenständig gehostet: normaler Browser-Download
+      try {
+        const url = URL.createObjectURL(new Blob([inhalt], { type: "application/json" }));
+        const a = document.createElement("a");
+        a.href = url; a.download = dateiname;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        return;
+      } catch (_) {}
+    }
+    // Rückfall: Inhalt zum Kopieren anzeigen
+    $("export-name").textContent = dateiname.replace(/\.json$/, ".txt");
+    exportText.value = inhalt;
+    exportMeldung.textContent = "";
+    exportPanel.hidden = false;
+    exportText.focus();
+    exportText.select();
+  }
+
+  async function exportKopieren() {
+    try {
+      await navigator.clipboard.writeText(exportText.value);
+      exportMeldung.textContent = "Kopiert.";
+    } catch (_) {
+      exportText.focus();
+      exportText.select();
+      exportMeldung.textContent = "Text ist markiert: mit Strg+C (Mac: ⌘+C) kopieren.";
+    }
+  }
+
+  // --- Import ---
+  const importPanel = $("import-panel"), importMeldung = $("import-meldung"), importText = $("import-text");
+
+  function importMelden(text, ok) {
+    importMeldung.textContent = text;
+    importMeldung.classList.toggle("ok", !!ok);
+  }
+
+  function importLesen(inhalt, dateiname) {
+    const text = String(inhalt || "").replace(/^﻿/, "").trim();
+    if (!text) return [];
+    if (text.startsWith("{") || text.startsWith("[")) {
+      let daten;
+      try { daten = JSON.parse(text); } catch (_) { throw new Error("Die Datei ist beschädigt oder keine Wortblitz-Datei."); }
+      const liste = Array.isArray(daten) ? daten : (Array.isArray(daten.wortspeicher) ? daten.wortspeicher : [daten]);
+      const ok = liste.filter(g => g && typeof g.name === "string" && Array.isArray(g.woerter))
+        .map(g => ({ name: g.name.trim().slice(0, 60) || "Importiert", woerter: g.woerter.filter(w => typeof w === "string" && w.trim()).slice(0, 400) }))
+        .filter(g => g.woerter.length);
+      if (!ok.length) throw new Error("In der Datei wurden keine Wortspeicher gefunden.");
+      return ok;
+    }
+    // Einfache Wortliste
+    const woerter = eintraegeLesen(text).slice(0, 400);
+    const name = (dateiname || "").replace(/\.[^.]+$/, "").replace(/^Wortblitz [–-] /, "").trim().slice(0, 60) || "Importierte Wörter";
+    return woerter.length ? [{ name, woerter }] : [];
+  }
+
+  function importieren(inhalt, dateiname) {
+    let neu;
+    try { neu = importLesen(inhalt, dateiname); }
+    catch (e) { importMelden(e.message); return; }
+    if (!neu.length) { importMelden("Keine Wörter gefunden."); return; }
+    const liste = lokalLesen();
+    const namen = new Set(liste.map(g => g.name));
+    neu.forEach(g => {
+      let name = g.name, n = 2;
+      while (namen.has(name)) name = `${g.name} (${n++})`;
+      namen.add(name);
+      liste.push({ id: neueId(), name, woerter: g.woerter, geaendert: Date.now() });
+    });
+    if (!lokalSchreiben(liste)) { importMelden(speicherFehlerText({ code: "lokal" })); return; }
+    gruppenUebernehmen(liste);
+    importText.value = "";
+    importMelden(neu.length === 1 ? `„${neu[0].name}“ importiert.` : `${neu.length} Wortspeicher importiert.`, true);
+  }
+
+  $("btn-import-oeffnen").addEventListener("click", () => {
+    importPanel.hidden = !importPanel.hidden;
+    importMelden("");
+  });
+  $("btn-import-zu").addEventListener("click", () => { importPanel.hidden = true; });
+  $("btn-datei").addEventListener("click", () => $("import-datei").click());
+  $("import-datei").addEventListener("change", ev => {
+    const datei = ev.target.files && ev.target.files[0];
+    if (!datei) return;
+    const leser = new FileReader();
+    leser.onload = () => importieren(leser.result, datei.name);
+    leser.onerror = () => importMelden("Die Datei konnte nicht gelesen werden.");
+    leser.readAsText(datei, "utf-8");
+    ev.target.value = "";
+  });
+  $("btn-import-text").addEventListener("click", () => importieren(importText.value, ""));
+  $("btn-export-alle").addEventListener("click", () => exportieren(gruppen, "Wortblitz - alle Wortspeicher.json"));
+  $("btn-export-kopieren").addEventListener("click", exportKopieren);
+  $("btn-export-zu").addEventListener("click", () => { exportPanel.hidden = true; });
+
+  async function speicherVerbinden() {
+    gruppenUebernehmen(lokalLesen());
+    try {
+      if (window.claude && typeof window.claude.use === "function") {
+        downloads = await window.claude.use("downloads");
+      }
+    } catch (_) { downloads = null; }
+  }
+
+  btnGruppeNeu.addEventListener("click", () => editorOeffnen(null));
+  $("btn-abbrechen").addEventListener("click", editorSchliessen);
+  $("btn-auswahl-rein").addEventListener("click", auswahlEinfuegen);
+  editorEl.addEventListener("submit", editorSpeichern);
+  let vorschauTimer = null;
+  eWoerter.addEventListener("input", () => { clearTimeout(vorschauTimer); vorschauTimer = setTimeout(vorschauZeichnen, 200); });
+  [fWortart, fSilben, fGruppe, fPhaenomen].forEach(s => s.addEventListener("change", () => { if (!editorEl.hidden) auswahlInfo(); }));
+
+  schriftMessen();
+  poolNeu();
+  gruppenZeichnen();
+  speicherVerbinden();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.load('88px "Andika"').catch(() => {}).finally(() => {
+      document.fonts.ready.then(() => { schriftMessen(); darstellen(); });
+    });
+  }
+</script>
+
+</body></html>
